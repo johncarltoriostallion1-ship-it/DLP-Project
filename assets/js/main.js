@@ -9,16 +9,7 @@ const io = new IntersectionObserver((entries) => {
 }, { threshold: 0.12 });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
-// Product filters
-const filterBtns = document.querySelectorAll('.filter');
-filterBtns.forEach(btn => btn.addEventListener('click', () => {
-  filterBtns.forEach(b => b.classList.remove('on'));
-  btn.classList.add('on');
-  const f = btn.dataset.f;
-  document.querySelectorAll('.prod').forEach(p => {
-    p.style.display = (f === 'all' || p.dataset.cat === f) ? '' : 'none';
-  });
-}));
+// (Shop filters, search and cart live in store.js)
 
 // Pre-fill product from ?product=
 const params = new URLSearchParams(location.search);

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /cart.html
+Disallow: /thank-you.html
+Sitemap: https://digitallicensepro.vercel.app/sitemap.xml

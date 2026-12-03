@@ -45,7 +45,7 @@
     if (error || !ok) { await sb.auth.signOut(); return showLogin('This account does not have admin access.'); }
     $('#who').textContent = session.user.email;
     $('#login').hidden = true; $('#app').hidden = false;
-    loadGallery(); loadProducts(); loadContact(); loadFaqs();
+    loadOrders(); loadGallery(); loadProducts(); loadContact(); loadFaqs(); loadReviews();
   }
   function showLogin(msg = '') { $('#app').hidden = true; $('#login').hidden = false; $('#login-msg').textContent = msg; }
   $('#login-form').addEventListener('submit', async (e) => {
@@ -181,7 +181,7 @@
         </div>
         <div class="glyph g-${esc(p.category)}">${esc((p.name.trim()[0] || '?').toUpperCase())}</div>
         <div class="info"><h4>${esc(p.name)}</h4><div class="meta">${esc(CAT[p.category] || '')}</div></div>
-        <label class="price"><span>Price</span><input data-f="price" value="${esc(p.price)}" placeholder="Message for price" title="Type a price, then press Enter"></label>
+        <label class="price"><span>Price ₱${p.compare_at && p.price_amount != null && Number(p.compare_at) > Number(p.price_amount) ? ` · <em class="sale-tag">Sale (was ${esc(p.compare_at)})</em>` : ''}</span><input data-f="price_amount" type="number" min="0" step="0.01" inputmode="decimal" value="${p.price_amount ?? ''}" placeholder="Message for price" title="Type a price, then press Enter"></label>
         <div class="acts">
           <button class="pill ${p.featured ? 'pill-star' : 'pill-off'}" data-a="feat" title="${p.featured ? 'Click to remove from homepage' : 'Click to show on homepage'}">${IC.star}${p.featured ? 'On homepage' : 'Homepage'}</button>
           <button class="pill ${p.is_active ? 'pill-on' : 'pill-hidden'}" data-a="vis" title="${p.is_active ? 'Click to hide from website' : 'Click to show on website'}">${p.is_active ? IC.eye + 'Visible' : IC.eyeOff + 'Hidden'}</button>
@@ -191,12 +191,14 @@
       </div>`).join('');
   }
   $('#p-list').addEventListener('change', async (e) => {
-    const inp = e.target.closest('input[data-f="price"]'); if (!inp) return;
+    const inp = e.target.closest('input[data-f="price_amount"]'); if (!inp) return;
     const id = inp.closest('.p-row').dataset.id;
-    const { error } = await sb.from('products').update({ price: inp.value.trim() }).eq('id', id);
+    const v = inp.value.trim() === '' ? null : Number(inp.value);
+    if (v !== null && (!isFinite(v) || v < 0)) return toast('Please enter a valid price (numbers only).', true);
+    const { error } = await sb.from('products').update({ price_amount: v }).eq('id', id);
     if (error) return fail(error, 'Could not save price');
-    const p = products.find(x => x.id === id); if (p) p.price = inp.value.trim();
-    toast(inp.value.trim() ? 'Price saved' : 'Price cleared — shows “Message for price”');
+    const p = products.find(x => x.id === id); if (p) p.price_amount = v;
+    toast(v !== null ? 'Price saved — customers can now add it to cart' : 'Price cleared — shows “Message for price”');
   });
   $('#p-list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[data-f]')) e.target.blur(); });
   $('#p-list').addEventListener('click', async (e) => {
@@ -207,7 +209,7 @@
     if (a === 'down') return move('products', products, i, 1, loadProducts);
     if (a === 'edit') return openProduct(p);
     if (a === 'feat') {
-      if (!p.featured && products.filter(x => x.featured).length >= 3) toast('Homepage shows only the first 3 starred products.', true);
+      if (!p.featured && products.filter(x => x.featured).length >= 6) toast('Homepage shows only the first 6 products marked “On homepage”.', true);
       const { error } = await sb.from('products').update({ featured: !p.featured }).eq('id', id);
       if (error) return fail(error, 'Could not update'); return loadProducts();
     }
@@ -225,7 +227,7 @@
     editing = p; const f = $('#p-form'); f.reset();
     $('#p-title').textContent = p ? 'Edit product' : 'Add product';
     if (p) {
-      f.name.value = p.name; f.category.value = p.category; f.price.value = p.price; f.label.value = p.label;
+      f.name.value = p.name; f.category.value = p.category; f.price_amount.value = p.price_amount ?? ''; f.compare_at.value = p.compare_at ?? ''; f.label.value = p.label;
       f.description.value = p.description; f.features.value = (p.features || []).join('\n');
       f.featured.checked = p.featured; f.is_active.checked = p.is_active;
     } else f.is_active.checked = true;
@@ -237,7 +239,9 @@
     e.preventDefault(); const f = e.target;
     const name = f.name.value.trim(); if (!name) return toast('Please enter a product name.', true);
     const row = {
-      name, category: f.category.value, price: f.price.value.trim(), label: f.label.value.trim(),
+      name, category: f.category.value, label: f.label.value.trim(),
+      price_amount: f.price_amount.value === '' ? null : Number(f.price_amount.value),
+      compare_at: f.compare_at.value === '' ? null : Number(f.compare_at.value),
       description: f.description.value.trim(),
       features: f.features.value.split('\n').map(s => s.trim()).filter(Boolean),
       featured: f.featured.checked, is_active: f.is_active.checked
@@ -257,22 +261,193 @@
   });
 
   // ---------- CONTACT ----------
-  const SET_KEYS = ['phone', 'email', 'facebook_url', 'messenger_url', 'whatsapp_number', 'address', 'hours', 'announce_title', 'announce_text', 'announce_button', 'announce_link'];
+  const SET_KEYS = ['phone', 'email', 'facebook_url', 'messenger_url', 'whatsapp_number', 'address', 'hours', 'announce_title', 'announce_text', 'announce_button', 'announce_link',
+    'tiktok_url', 'gcash_name', 'gcash_number', 'gcash_qr_url', 'maya_name', 'maya_number', 'bank_name', 'bank_account_name', 'bank_account_number', 'payment_note'];
+  let settingsCols = null;
+  function showQr(url) { $('#qr-prev').innerHTML = url ? `<img src="${esc(url)}" alt="GCash QR">` : 'No QR'; $('#qr-remove').hidden = !url; }
   async function loadContact() {
     const { data, error } = await sb.from('settings').select('*').eq('id', 1).single();
     if (error) return fail(error, 'Could not load contact details');
     const f = $('#contact-form');
+    settingsCols = Object.keys(data);
     SET_KEYS.forEach(k => { if (f[k]) f[k].value = data[k] || ''; });
+    showQr(data.gcash_qr_url);
+    if (!('gcash_number' in data)) toast('Payment fields need the store update — run supabase-update-3-store.sql in Supabase.', true);
   }
+  $('#qr-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    try {
+      const blob = await shrink(file, 900);
+      const path = `qr-${Date.now()}.jpg`;
+      const up = await sb.storage.from('gallery').upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const url = sb.storage.from('gallery').getPublicUrl(path).data.publicUrl;
+      $('#contact-form').gcash_qr_url.value = url; showQr(url);
+      toast('QR uploaded — click “Save changes” to publish it');
+    } catch (err) { fail(err, 'Could not upload QR'); }
+  });
+  $('#qr-remove').addEventListener('click', () => { $('#contact-form').gcash_qr_url.value = ''; showQr(''); toast('QR removed — click “Save changes”'); });
   $('#contact-form').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
-    const row = {}; SET_KEYS.forEach(k => row[k] = f[k].value.trim());
-    for (const k of ['facebook_url', 'messenger_url', 'announce_link']) if (row[k] && !/^https?:\/\//i.test(row[k])) row[k] = 'https://' + row[k];
+    const row = {}; SET_KEYS.forEach(k => { if (!settingsCols || settingsCols.includes(k)) row[k] = f[k].value.trim(); });
+    for (const k of ['facebook_url', 'messenger_url', 'announce_link', 'tiktok_url']) if (row[k] && !/^https?:\/\//i.test(row[k])) row[k] = 'https://' + row[k];
     row.whatsapp_number = row.whatsapp_number.replace(/\D/g, '');
     row.updated_at = new Date().toISOString();
     const { error } = await sb.from('settings').update(row).eq('id', 1);
     if (error) return fail(error, 'Could not save');
-    loadContact(); toast('Contact details saved');
+    loadContact(); toast('Settings saved');
+  });
+
+  // ---------- ORDERS ----------
+  const STATUS = { pending: 'Pending payment', paid: 'Paid', delivered: 'Delivered', cancelled: 'Cancelled' };
+  const PAY = { gcash: 'GCash', maya: 'Maya', bank: 'Bank transfer', other: 'Ask for details' };
+  const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const when = (d) => new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  let orders = [], oFilter = 'all', oQuery = '';
+  async function loadOrders() {
+    const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(500);
+    if (error) { $('#o-list').innerHTML = '<div class="empty">Orders are not set up yet — run supabase-update-3-store.sql in Supabase.</div>'; return; }
+    orders = data; renderOrders();
+  }
+  function renderOrders() {
+    const pend = orders.filter(o => o.status === 'pending').length;
+    const b = $('#pending-badge'); b.textContent = pend; b.hidden = !pend;
+    const sum = (st) => orders.filter(o => st.includes(o.status)).reduce((t, o) => t + Number(o.total), 0);
+    $('#o-stats').innerHTML = `
+      <div class="o-stat"><span>Pending payment</span><b>${pend}</b></div>
+      <div class="o-stat"><span>To deliver (paid)</span><b>${orders.filter(o => o.status === 'paid').length}</b></div>
+      <div class="o-stat"><span>Sales (paid + delivered)</span><b>${peso(sum(['paid', 'delivered']))}</b></div>
+      <div class="o-stat"><span>Total orders</span><b>${orders.length}</b></div>`;
+    const q = oQuery.toLowerCase();
+    const list = orders.filter(o => (oFilter === 'all' || o.status === oFilter) &&
+      (!q || [o.order_no, o.customer_name, o.phone, o.email, o.facebook_name].join(' ').toLowerCase().includes(q)));
+    $('#o-list').innerHTML = list.length ? list.map(o => `
+      <button class="o-row" data-id="${esc(o.id)}">
+        <span class="o-no"><b>${esc(o.order_no)}</b><small>${esc(when(o.created_at))}</small></span>
+        <span class="o-cust"><b>${esc(o.customer_name)}</b><small>${esc(o.phone)}</small></span>
+        <span class="o-items">${esc((o.items || []).map(i => `${i.qty}× ${i.name}`).join(', '))}</span>
+        <span class="o-pay">${esc(PAY[o.payment_method] || o.payment_method)}${o.proof_path ? '<em class="o-proof">Receipt ✓</em>' : '<em class="o-noproof">No receipt</em>'}</span>
+        <b class="o-total">${peso(o.total)}</b>
+        <span class="st st-${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>
+      </button>`).join('') : `<div class="empty">${orders.length ? 'No orders match this filter.' : 'No orders yet. They’ll appear here as soon as customers check out.'}</div>`;
+  }
+  $('#o-filters').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; oFilter = b.dataset.s; $$('#o-filters button').forEach(x => x.classList.toggle('on', x === b)); renderOrders(); });
+  $('#o-q').addEventListener('input', e => { oQuery = e.target.value.trim(); renderOrders(); });
+  $('#refresh-orders').addEventListener('click', () => { loadOrders(); toast('Orders refreshed'); });
+  $('#o-list').addEventListener('click', e => { const r = e.target.closest('.o-row'); if (r) openOrder(orders.find(o => o.id === r.dataset.id)); });
+
+  async function openOrder(o) {
+    if (!o) return;
+    const msgr = o.facebook_name ? `<small>Facebook: ${esc(o.facebook_name)}</small>` : '';
+    $('#o-card').innerHTML = `
+      <header><div><h3>${esc(o.order_no)}</h3><small class="muted">${esc(new Date(o.created_at).toLocaleString('en-PH'))}</small></div><button type="button" class="x" data-oclose>×</button></header>
+      <div class="o-detail">
+        <div>
+          <h4>Customer</h4>
+          <p class="o-c"><b>${esc(o.customer_name)}</b><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.email ? `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ''}${msgr}</p>
+          <h4>Items</h4>
+          <div class="o-lines">${(o.items || []).map(i => `<div><span>${esc(i.qty)} × ${esc(i.name)}</span><b>${peso(i.line_total)}</b></div>`).join('')}<div class="o-tot"><span>Total</span><b>${peso(o.total)}</b></div></div>
+          <h4>Payment</h4><p>${esc(PAY[o.payment_method] || o.payment_method)}</p>
+          ${o.customer_notes ? `<h4>Customer notes</h4><p class="o-notes">${esc(o.customer_notes)}</p>` : ''}
+        </div>
+        <div>
+          <h4>Receipt</h4>
+          <div class="o-receipt" id="o-receipt">${o.proof_path ? 'Loading receipt…' : 'No receipt uploaded yet. Ask the customer to send it on Messenger.'}</div>
+          <h4>Status</h4>
+          <div class="o-status">${Object.entries(STATUS).map(([k, v]) => `<button type="button" data-st="${k}" class="st st-${k}${o.status === k ? ' on' : ''}">${v}</button>`).join('')}</div>
+          <h4>Private notes</h4>
+          <textarea id="o-admin-notes" rows="3" placeholder="e.g. Key sent via Messenger on Dec 3">${esc(o.admin_notes)}</textarea>
+          <div class="o-acts"><button class="btn danger-ghost" data-odel>Delete order</button><button class="btn primary" data-osave>Save notes</button></div>
+        </div>
+      </div>`;
+    $('#o-modal').hidden = false;
+    if (o.proof_path) {
+      const { data, error } = await sb.storage.from('proofs').createSignedUrl(o.proof_path, 3600);
+      $('#o-receipt').innerHTML = error || !data ? 'Could not load the receipt.' : `<a href="${esc(data.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(data.signedUrl)}" alt="Payment receipt"></a><small class="muted">Click to open full size</small>`;
+    }
+    const card = $('#o-card');
+    card.onclick = async (e) => {
+      if (e.target.closest('[data-oclose]')) { $('#o-modal').hidden = true; return; }
+      const st = e.target.closest('[data-st]');
+      if (st) {
+        const { error } = await sb.from('orders').update({ status: st.dataset.st, updated_at: new Date().toISOString() }).eq('id', o.id);
+        if (error) return fail(error, 'Could not update status');
+        o.status = st.dataset.st; $$('[data-st]', card).forEach(b => b.classList.toggle('on', b === st)); renderOrders();
+        toast('Status: ' + STATUS[o.status]);
+      }
+      if (e.target.closest('[data-osave]')) {
+        const v = $('#o-admin-notes').value.trim();
+        const { error } = await sb.from('orders').update({ admin_notes: v, updated_at: new Date().toISOString() }).eq('id', o.id);
+        if (error) return fail(error, 'Could not save notes'); o.admin_notes = v; toast('Notes saved');
+      }
+      if (e.target.closest('[data-odel]')) {
+        if (!await confirmBox(`Delete order ${o.order_no}?`, 'This removes the order and its receipt permanently. Tip: use “Cancelled” to keep a record instead.')) return;
+        const { error } = await sb.from('orders').delete().eq('id', o.id);
+        if (error) return fail(error, 'Could not delete order');
+        if (o.proof_path) await sb.storage.from('proofs').remove([o.proof_path]);
+        $('#o-modal').hidden = true; toast('Order deleted'); loadOrders();
+      }
+    };
+  }
+  $('#o-modal').addEventListener('click', e => { if (e.target.id === 'o-modal') $('#o-modal').hidden = true; });
+  setInterval(() => { if (!$('#app').hidden && document.visibilityState === 'visible') sb.from('orders').select('id,status,created_at').order('created_at', { ascending: false }).limit(1).then(({ data }) => { if (data && data[0] && (!orders[0] || data[0].id !== orders[0].id)) { loadOrders(); toast('🛒 New order received!'); } }); }, 60000);
+
+  // ---------- REVIEWS ----------
+  let reviews = [];
+  async function loadReviews() {
+    const { data, error } = await sb.from('testimonials').select('*').order('sort').order('created_at');
+    if (error) { $('#r-list').innerHTML = '<div class="empty">Reviews are not set up yet — run supabase-update-3-store.sql in Supabase.</div>'; return; }
+    reviews = data; renderReviews();
+  }
+  function renderReviews() {
+    const el = $('#r-list');
+    if (!reviews.length) { el.innerHTML = '<div class="empty">No reviews yet. Add real feedback from customers (e.g. from Messenger or your Facebook page).</div>'; return; }
+    el.innerHTML = reviews.map((r, i) => `
+      <div class="f-card r-card${r.is_active ? '' : ' off'}" data-id="${esc(r.id)}">
+        <div class="f-num">${i + 1}</div>
+        <div class="f-body">
+          <div class="r-top"><input data-f="name" value="${esc(r.name)}" placeholder="Customer name" maxlength="60">
+            <input data-f="location" value="${esc(r.location)}" placeholder="City (optional)" maxlength="60">
+            <input data-f="product" value="${esc(r.product)}" placeholder="Product bought (optional)" maxlength="80">
+            <select data-f="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}"${r.rating === n ? ' selected' : ''}>${'★'.repeat(n)}</option>`).join('')}</select></div>
+          <textarea data-f="message" rows="2" placeholder="What the customer said">${esc(r.message)}</textarea>
+        </div>
+        <div class="f-acts">
+          <button class="icon-btn" data-a="up" title="Move up" ${i === 0 ? 'disabled' : ''}>${IC.up}</button>
+          <button class="icon-btn" data-a="down" title="Move down" ${i === reviews.length - 1 ? 'disabled' : ''}>${IC.down}</button>
+          <button class="icon-btn" data-a="vis" title="${r.is_active ? 'Hide' : 'Show'}">${r.is_active ? IC.eye : IC.eyeOff}</button>
+          <button class="icon-btn del" data-a="del" title="Delete">${IC.del}</button>
+          <span class="saved">Saved ✓</span>
+        </div>
+      </div>`).join('');
+  }
+  $('#r-list').addEventListener('change', async (e) => {
+    const inp = e.target.closest('[data-f]'); if (!inp) return;
+    const card = inp.closest('.r-card'); let v = inp.value.trim();
+    if (inp.dataset.f === 'rating') v = Number(v);
+    if ((inp.dataset.f === 'name' || inp.dataset.f === 'message') && !v) return toast('Name and review text cannot be empty.', true);
+    const { error } = await sb.from('testimonials').update({ [inp.dataset.f]: v }).eq('id', card.dataset.id);
+    if (error) return fail(error, 'Could not save');
+    const r = reviews.find(x => x.id === card.dataset.id); if (r) r[inp.dataset.f] = v;
+    const s = $('.saved', card); s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1500);
+  });
+  $('#r-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const id = b.closest('.r-card').dataset.id, i = reviews.findIndex(x => x.id === id), r = reviews[i];
+    if (b.dataset.a === 'up') return move('testimonials', reviews, i, -1, loadReviews);
+    if (b.dataset.a === 'down') return move('testimonials', reviews, i, 1, loadReviews);
+    if (b.dataset.a === 'vis') { const { error } = await sb.from('testimonials').update({ is_active: !r.is_active }).eq('id', id); if (error) return fail(error, 'Could not update'); return loadReviews(); }
+    if (b.dataset.a === 'del') {
+      if (!await confirmBox('Delete this review?', 'It will be removed from the website.')) return;
+      const { error } = await sb.from('testimonials').delete().eq('id', id);
+      if (error) return fail(error, 'Could not delete'); toast('Review deleted'); loadReviews();
+    }
+  });
+  $('#add-review').addEventListener('click', async () => {
+    const sort = reviews.reduce((m, r) => Math.max(m, r.sort), 0) + 10;
+    const { error } = await sb.from('testimonials').insert({ name: 'Customer name', message: 'Write the customer’s review here.', rating: 5, sort });
+    if (error) return fail(error, 'Could not add');
+    await loadReviews(); const last = $$('#r-list .r-card input[data-f="name"]').pop(); if (last) { last.focus(); last.select(); }
   });
 
   // ---------- FAQ ----------
@@ -328,6 +503,6 @@
   });
 
   // close modals with Esc
-  addEventListener('keydown', e => { if (e.key === 'Escape') { $('#p-modal').hidden = true; } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { $('#p-modal').hidden = true; $('#o-modal').hidden = true; } });
   boot();
 })();
