@@ -4,6 +4,8 @@
   const C = window.DLP_CONFIG;
   const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const CART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>';
+  const MSG_IC = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.4 2 2 6.1 2 11.3c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.3 1.9.4 2.9.4 5.6 0 10-4.1 10-9.3S17.6 2 12 2zm1 12.5l-2.6-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.4 5.8z"/></svg>';
+  const msgr = () => (window.DLP && DLP.settings && DLP.settings.messenger_url) || 'https://m.me/115614944941589';
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const CAT_LABEL = { os: 'Operating System', office: 'Productivity', dev: 'Business & Design', security: 'Security' };
@@ -30,7 +32,7 @@
     const sale = hasPrice(p) && p.compare_at && Number(p.compare_at) > Number(p.price_amount);
     const btns = hasPrice(p)
       ? `<button class="btn btn-primary add-cart" data-slug="${esc(p.slug)}">${CART} Add to cart</button><a href="${url}" class="btn btn-ghost">View</a>`
-      : `<a href="contact.html?product=${encodeURIComponent(p.slug)}" class="btn btn-ghost">Inquire price ${ARROW}</a>`;
+      : `<a href="${esc(msgr())}" target="_blank" rel="noopener" class="btn btn-ghost" data-l="messenger">${MSG_IC} Ask for price</a>`;
     const img = p.image_url ? `<a href="${url}" class="prod-img" tabindex="-1"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy"></a>` : '';
     return `<article class="prod reveal in${img ? ' has-img' : ''}" data-cat="${esc(p.category)}" data-name="${esc(String(p.name).toLowerCase())}">
  ${sale ? '<span class="sale-flag">Sale</span>' : ''}${img}
@@ -112,6 +114,26 @@
       let f = list.filter(p => p.featured);
       if (!f.length) f = list.filter(hasPrice);
       if (f.length) featured.innerHTML = f.slice(0, 6).map(productCard).join('');
+    }
+    const hero = document.getElementById('hero-deals');
+    if (hero) {
+      let f = list.filter(p => p.featured && hasPrice(p));
+      if (f.length < 3) f = f.concat(list.filter(p => hasPrice(p) && !f.includes(p)));
+      if (f.length < 3) f = f.concat(list.filter(p => !f.includes(p)));
+      const [m, ...rest] = f;
+      if (m) {
+        const [g, ch] = glyph(m); const url = `product.html?p=${encodeURIComponent(m.slug)}`;
+        const media = m.image_url ? `<img class="hd-img" src="${esc(m.image_url)}" alt="${esc(m.name)}">` : `<span class="hd-glyph ${g}">${esc(ch)}</span>`;
+        const sale = hasPrice(m) && m.compare_at && Number(m.compare_at) > Number(m.price_amount);
+        hero.innerHTML = `<div class="hd-label"><span class="hd-dot"></span>Today’s best sellers</div>
+          <div class="hd-main">${sale ? '<span class="sale-flag">Sale</span>' : ''}<a href="${url}" class="hd-media">${media}</a>
+            <span class="hd-tag">${esc(m.label || CAT_LABEL[m.category] || '')}</span>
+            <a href="${url}" class="hd-name">${esc(m.name)}</a>
+            <span class="hd-desc">${esc(m.description)}</span>
+            <span class="hd-price">${priceHTML(m)}</span>
+            <div class="hd-btns">${hasPrice(m) ? `<button class="btn btn-primary add-cart" data-slug="${esc(m.slug)}">${CART} Add to cart</button><a href="${url}" class="btn btn-ghost">View</a>` : `<a href="${url}" class="btn btn-primary">View product ${ARROW}</a>`}</div></div>
+          <div class="hd-minis">${rest.slice(0, 2).map(p => { const [g2, c2] = glyph(p); return `<a href="product.html?p=${encodeURIComponent(p.slug)}" class="hd-mini">${p.image_url ? `<img class="hd-glyph sm" src="${esc(p.image_url)}" alt="">` : `<span class="hd-glyph sm ${g2}">${esc(c2)}</span>`}<span><b>${esc(p.name)}</b><small>${hasPrice(p) ? peso(p.price_amount) : 'Ask for price'} →</small></span></a>`; }).join('')}</div>`;
+      }
     }
     document.querySelectorAll('select#product').forEach(sel => {
       const want = new URLSearchParams(location.search).get('product') || sel.value;

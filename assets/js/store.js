@@ -100,7 +100,7 @@
         ? `<div class="qty"><button type="button" data-q="-1" aria-label="Less">−</button><input id="pd-qty" type="number" min="1" max="50" value="1" aria-label="Quantity"><button type="button" data-q="1" aria-label="More">+</button></div>
            <button class="btn btn-primary add-cart" data-slug="${esc(p.slug)}">${CART} Add to cart</button>
            <button class="btn btn-dark buy-now" data-slug="${esc(p.slug)}">Buy now ${ARROW}</button>`
-        : `<a href="contact.html?product=${encodeURIComponent(p.slug)}" class="btn btn-primary">Inquire price ${ARROW}</a>`;
+        : `<a href="${esc((DLP.settings && DLP.settings.messenger_url) || 'https://m.me/115614944941589')}" target="_blank" rel="noopener" class="btn btn-primary">Message us for the price ${ARROW}</a>`;
       $('#pd-buy').addEventListener('click', e => {
         const d = e.target.closest('[data-q]'); if (!d) return;
         const i = $('#pd-qty'); i.value = Math.max(1, Math.min(50, (parseInt(i.value, 10) || 1) + Number(d.dataset.q)));
