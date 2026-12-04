@@ -43,8 +43,9 @@
     const slug = b.dataset.slug; const qtyEl = $('#pd-qty');
     const qty = qtyEl ? Math.max(1, parseInt(qtyEl.value, 10) || 1) : 1;
     cart.add(slug, qty);
-    if (b.classList.contains('buy-now')) { location.href = 'cart.html'; return; }
     const p = (DLP.products || []).find(x => x.slug === slug);
+    DLP.track('AddToCart', { content_ids: [slug], content_type: 'product', currency: 'PHP', value: p && hasPrice(p) ? Number(p.price_amount) * qty : undefined });
+    if (b.classList.contains('buy-now')) { location.href = 'cart.html'; return; }
     toast(`<b>Added to cart</b>${p ? ' — ' + esc(p.name) : ''} <a href="cart.html">View cart →</a>`);
     $$('.cart-btn').forEach(c => { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); });
   });
@@ -88,6 +89,8 @@
       const md = document.querySelector('meta[name="description"]'); if (md) md.content = p.description || p.name;
       $('#pd-crumb').textContent = p.name;
       $('#pd-box').className = 'pd-box ' + g; $('#pd-letter').textContent = ch; $('#pd-boxname').textContent = p.name;
+      if (p.image_url) { $('#pd-box').classList.add('has-img'); $('#pd-box').insertAdjacentHTML('afterbegin', `<img class="pd-photo" src="${esc(p.image_url)}" alt="${esc(p.name)}">`); }
+      DLP.settingsReady.then(() => DLP.track('ViewContent', { content_ids: [p.slug], content_type: 'product', currency: 'PHP', value: hasPrice(p) ? Number(p.price_amount) : undefined }));
       $('#pd-cat').textContent = p.label || CAT_LABEL[p.category] || '';
       $('#pd-title').textContent = p.name;
       $('#pd-price').innerHTML = priceHTML(p);
@@ -168,6 +171,11 @@
     fd.append('Payment method', METHODS[form.payment]?.label || form.payment);
     fd.append('Receipt uploaded', hasProof ? 'Yes — see Orders in the admin panel' : 'Not yet');
     fd.append('Notes', form.notes || '—');
+    if (form.email) {
+      fd.append('email', form.email);
+      const base = location.href.replace(/[^/]*$/, '');
+      fd.append('_autoresponse', `Hi ${form.name}, thank you for your order at Digital License Pro!\n\nOrder number: ${order.order_no}\nTotal: ${peso(order.total)}\nPayment method: ${METHODS[form.payment]?.label || form.payment}\n\nWe'll send your product key once your payment is confirmed. If you haven't sent your receipt yet, reply to us on Messenger.\n\nTrack your order: ${base}track.html?o=${order.order_no}`);
+    }
     fetch(`https://formsubmit.co/ajax/${NOTIFY_EMAIL}`, { method: 'POST', headers: { Accept: 'application/json' }, body: fd }).catch(() => { });
   }
 
@@ -185,7 +193,8 @@
       $('#cart-items').innerHTML = L.map(l => {
         if (!l.p) return `<div class="ci gone"><div class="glyph g-sec">?</div><div class="ci-info"><b>${products ? 'No longer available' : 'Loading…'}</b><small>${esc(l.slug)}</small></div><div></div><button class="ci-rm" data-rm="${esc(l.slug)}" aria-label="Remove">✕</button></div>`;
         const [g, ch] = glyph(l.p); const priced = hasPrice(l.p);
-        return `<div class="ci"><a href="product.html?p=${encodeURIComponent(l.p.slug)}" class="glyph ${g}">${esc(ch)}</a>
+        const thumb = l.p.image_url ? `<a href="product.html?p=${encodeURIComponent(l.p.slug)}" class="glyph ci-img"><img src="${esc(l.p.image_url)}" alt=""></a>` : `<a href="product.html?p=${encodeURIComponent(l.p.slug)}" class="glyph ${g}">${esc(ch)}</a>`;
+        return `<div class="ci">${thumb}
           <div class="ci-info"><a href="product.html?p=${encodeURIComponent(l.p.slug)}"><b>${esc(l.p.name)}</b></a><small>${priced ? peso(l.p.price_amount) + ' each' : 'Price not set — message us'}</small></div>
           <div class="qty sm"><button type="button" data-d="${esc(l.p.slug)}" data-v="-1" aria-label="Less">−</button><input value="${l.qty}" data-qi="${esc(l.p.slug)}" type="number" min="1" max="50" aria-label="Quantity"><button type="button" data-d="${esc(l.p.slug)}" data-v="1" aria-label="More">+</button></div>
           <b class="ci-total">${priced ? peso(l.p.price_amount * l.qty) : '—'}</b>
@@ -222,7 +231,9 @@
       if (!data.name) { f.name.focus(); return msg('Please enter your full name.'); }
       if (data.phone.replace(/\D/g, '').length < 10) { f.phone.focus(); return msg('Please enter a valid mobile number.'); }
       if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { f.email.focus(); return msg('Please check your email address.'); }
+      if (!$('#agree').checked) { $('#agree').focus(); return msg('Please tick the box to agree to the Terms of sale and Warranty & refund policy.'); }
       if (!DLP.online) return msg('Online ordering is not available right now. Please message us on Messenger.');
+      DLP.track('InitiateCheckout', { currency: 'PHP', value: total(), num_items: valid().reduce((n, l) => n + l.qty, 0), content_ids: valid().map(l => l.p.slug) });
       const btn = $('#place-order'); btn.disabled = true; btn.innerHTML = 'Placing order…';
       try {
         let proofPath = null;
@@ -251,8 +262,14 @@
     let o = null; try { o = JSON.parse(sessionStorage.getItem('dlp_last_order') || 'null'); } catch { }
     if (o && o.order_no !== no) o = null;
     $('#ty-no').textContent = no || '—';
+    if (no) $('#ty-track').href = 'track.html?o=' + encodeURIComponent(no);
     if (o) {
       $('#ty-total').innerHTML = 'Total: <b>' + peso(o.total) + '</b>';
+      DLP.settingsReady.then(() => {
+        const k = 'dlp_tracked_' + o.order_no;
+        try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch { }
+        DLP.track('Purchase', { currency: 'PHP', value: Number(o.total), order_no: o.order_no, content_ids: (o.items || []).map(i => i.slug), content_type: 'product' });
+      });
       $('#ty-lines').innerHTML = (o.items || []).map(i => `<div class="sum-line"><span>${esc(i.qty)} × ${esc(i.name)}</span><b>${peso(i.line_total)}</b></div>`).join('');
       DLP.settingsReady.then(s => { $('#ty-pay').innerHTML = payBox(o.payment, s, o.total); });
       if (!o.proof) {
@@ -272,5 +289,35 @@
     } else {
       $('#ty-total').textContent = 'We’ll message you to confirm your order and payment.';
     }
+  }
+
+  // ---------------- track order page ----------------
+  if ($('#track-form')) {
+    const f = $('#track-form');
+    const pre = new URLSearchParams(location.search).get('o'); if (pre) f.order.value = pre;
+    const STEPS = [['pending', 'Order placed', 'We received your order and are waiting for payment.'], ['paid', 'Payment confirmed', 'We confirmed your payment and are preparing your key.'], ['delivered', 'Key delivered', 'Your product key was sent. Need help activating? Message us.']];
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const m = $('#track-msg'); m.className = 'form-msg';
+      const no = f.order.value.trim(), ph = f.phone.value.trim();
+      if (!no || ph.replace(/\D/g, '').length < 10) { m.className = 'form-msg err'; m.textContent = 'Enter your order number and the mobile number you used.'; return; }
+      if (!DLP.online) { m.className = 'form-msg err'; m.textContent = 'Order tracking is not available right now. Please message us.'; return; }
+      const btn = f.querySelector('button'); btn.disabled = true;
+      try {
+        const o = await DLP.api('rpc/track_order', { method: 'POST', body: JSON.stringify({ p_order_no: no, p_phone: ph }) });
+        const r = $('#track-result');
+        if (!o) { r.hidden = true; m.className = 'form-msg err'; m.textContent = 'We couldn’t find an order with that number and mobile. Please check and try again.'; return; }
+        const idx = o.status === 'cancelled' ? -1 : STEPS.findIndex(s => s[0] === o.status);
+        r.innerHTML = `<div class="tr-head"><span>Order <b>${esc(o.order_no)}</b></span><span>${esc(new Date(o.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }))}</span></div>
+          ${o.status === 'cancelled' ? '<div class="tr-cancel">This order was cancelled. Message us if you have questions.</div>' :
+            `<ol class="tr-steps">${STEPS.map((s, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}"><span class="tr-dot">${i <= idx ? '✓' : i + 1}</span><div><b>${s[1]}</b><small>${i === idx ? s[2] : ''}</small></div></li>`).join('')}</ol>`}
+          <div class="ty-lines">${(o.items || []).map(i => `<div class="sum-line"><span>${esc(i.qty)} × ${esc(i.name)}</span><b>${peso(i.line_total)}</b></div>`).join('')}
+          <div class="sum-line"><span><b>Total</b></span><b>${peso(o.total)}</b></div></div>
+          ${o.status === 'pending' && !o.has_proof ? '<p class="sum-note">We haven’t received your payment receipt yet — please send it to us on Messenger.</p>' : ''}`;
+        r.hidden = false;
+      } catch (err) { m.className = 'form-msg err'; m.textContent = 'Could not check your order right now. Please try again.'; }
+      finally { btn.disabled = false; }
+    });
+    if (pre) f.phone.focus();
   }
 })();

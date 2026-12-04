@@ -179,7 +179,7 @@
           <button class="mini" data-a="up" title="Move up" ${i === 0 ? 'disabled' : ''}>${IC.up}</button>
           <button class="mini" data-a="down" title="Move down" ${i === products.length - 1 ? 'disabled' : ''}>${IC.down}</button>
         </div>
-        <div class="glyph g-${esc(p.category)}">${esc((p.name.trim()[0] || '?').toUpperCase())}</div>
+        ${p.image_url ? `<div class="glyph p-thumb"><img src="${esc(p.image_url)}" alt=""></div>` : `<div class="glyph g-${esc(p.category)}">${esc((p.name.trim()[0] || '?').toUpperCase())}</div>`}
         <div class="info"><h4>${esc(p.name)}</h4><div class="meta">${esc(CAT[p.category] || '')}</div></div>
         <label class="price"><span>Price ₱${p.compare_at && p.price_amount != null && Number(p.compare_at) > Number(p.price_amount) ? ` · <em class="sale-tag">Sale (was ${esc(p.compare_at)})</em>` : ''}</span><input data-f="price_amount" type="number" min="0" step="0.01" inputmode="decimal" value="${p.price_amount ?? ''}" placeholder="Message for price" title="Type a price, then press Enter"></label>
         <div class="acts">
@@ -227,13 +227,29 @@
     editing = p; const f = $('#p-form'); f.reset();
     $('#p-title').textContent = p ? 'Edit product' : 'Add product';
     if (p) {
-      f.name.value = p.name; f.category.value = p.category; f.price_amount.value = p.price_amount ?? ''; f.compare_at.value = p.compare_at ?? ''; f.label.value = p.label;
+      f.name.value = p.name; f.category.value = p.category; f.price_amount.value = p.price_amount ?? ''; f.image_url.value = p.image_url || ''; f.compare_at.value = p.compare_at ?? ''; f.label.value = p.label;
       f.description.value = p.description; f.features.value = (p.features || []).join('\n');
       f.featured.checked = p.featured; f.is_active.checked = p.is_active;
-    } else f.is_active.checked = true;
+    } else { f.is_active.checked = true; f.image_url.value = ''; }
+    showPImg(f.image_url.value);
     $('#p-modal').hidden = false; setTimeout(() => f.name.focus(), 50);
   }
   $('#add-product').addEventListener('click', () => openProduct());
+  function showPImg(url) { $('#pimg-prev').innerHTML = url ? `<img src="${esc(url)}" alt="">` : 'No photo'; $('#pimg-remove').hidden = !url; }
+  $('#pimg-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    if (products.length && !('image_url' in products[0])) return toast('Product photos need update #4 — run supabase-update-4.sql in Supabase.', true);
+    $('#pimg-prev').textContent = 'Uploading…';
+    try {
+      const blob = await shrink(file, 1200);
+      const path = `product-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+      const up = await sb.storage.from('gallery').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (up.error) throw up.error;
+      const url = sb.storage.from('gallery').getPublicUrl(path).data.publicUrl;
+      $('#p-form').image_url.value = url; showPImg(url); toast('Photo uploaded — click “Save product”');
+    } catch (err) { showPImg($('#p-form').image_url.value); fail(err, 'Could not upload photo'); }
+  });
+  $('#pimg-remove').addEventListener('click', () => { $('#p-form').image_url.value = ''; showPImg(''); });
   $$('#p-modal [data-close]').forEach(b => b.addEventListener('click', () => $('#p-modal').hidden = true));
   $('#p-form').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
@@ -246,6 +262,7 @@
       features: f.features.value.split('\n').map(s => s.trim()).filter(Boolean),
       featured: f.featured.checked, is_active: f.is_active.checked
     };
+    if (!products.length || 'image_url' in products[0]) row.image_url = f.image_url.value;
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     let error;
     if (editing) ({ error } = await sb.from('products').update(row).eq('id', editing.id));
@@ -262,8 +279,17 @@
 
   // ---------- CONTACT ----------
   const SET_KEYS = ['phone', 'email', 'facebook_url', 'messenger_url', 'whatsapp_number', 'address', 'hours', 'announce_title', 'announce_text', 'announce_button', 'announce_link',
-    'tiktok_url', 'gcash_name', 'gcash_number', 'gcash_qr_url', 'maya_name', 'maya_number', 'bank_name', 'bank_account_name', 'bank_account_number', 'payment_note'];
+    'tiktok_url', 'meta_pixel_id', 'ga4_id', 'gcash_name', 'gcash_number', 'gcash_qr_url', 'maya_name', 'maya_number', 'bank_name', 'bank_account_name', 'bank_account_number', 'payment_note'];
   let settingsCols = null;
+  const POL_KEYS = ['policy_warranty', 'policy_refund', 'policy_delivery', 'policy_privacy', 'policy_terms'];
+  $('#policy-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target; const row = {};
+    POL_KEYS.forEach(k => { if (!settingsCols || settingsCols.includes(k)) row[k] = f[k].value.trim(); });
+    if (!Object.keys(row).length) return toast('Policies need update #4 — run supabase-update-4.sql in Supabase.', true);
+    row.updated_at = new Date().toISOString();
+    const { error } = await sb.from('settings').update(row).eq('id', 1);
+    if (error) return fail(error, 'Could not save policies'); toast('Policies saved');
+  });
   function showQr(url) { $('#qr-prev').innerHTML = url ? `<img src="${esc(url)}" alt="GCash QR">` : 'No QR'; $('#qr-remove').hidden = !url; }
   async function loadContact() {
     const { data, error } = await sb.from('settings').select('*').eq('id', 1).single();
@@ -272,6 +298,8 @@
     settingsCols = Object.keys(data);
     SET_KEYS.forEach(k => { if (f[k]) f[k].value = data[k] || ''; });
     showQr(data.gcash_qr_url);
+    const pf = $('#policy-form'); POL_KEYS.forEach(k => { if (pf[k]) pf[k].value = data[k] || ''; });
+    if (!('policy_terms' in data)) $('#policy-form').insertAdjacentHTML('afterbegin', '<div class="empty full">Policies need update #4 — run supabase-update-4.sql in Supabase.</div>');
     if (!('gcash_number' in data)) toast('Payment fields need the store update — run supabase-update-3-store.sql in Supabase.', true);
   }
   $('#qr-file').addEventListener('change', async (e) => {
@@ -292,6 +320,8 @@
     const row = {}; SET_KEYS.forEach(k => { if (!settingsCols || settingsCols.includes(k)) row[k] = f[k].value.trim(); });
     for (const k of ['facebook_url', 'messenger_url', 'announce_link', 'tiktok_url']) if (row[k] && !/^https?:\/\//i.test(row[k])) row[k] = 'https://' + row[k];
     row.whatsapp_number = row.whatsapp_number.replace(/\D/g, '');
+    if ('meta_pixel_id' in row) { row.meta_pixel_id = row.meta_pixel_id.replace(/\D/g, ''); }
+    if ('ga4_id' in row) { row.ga4_id = row.ga4_id.toUpperCase().replace(/\s/g, ''); if (row.ga4_id && !/^G-[A-Z0-9]{4,15}$/.test(row.ga4_id)) return toast('Google Analytics ID should look like G-ABC123XYZ.', true); }
     row.updated_at = new Date().toISOString();
     const { error } = await sb.from('settings').update(row).eq('id', 1);
     if (error) return fail(error, 'Could not save');

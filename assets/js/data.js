@@ -31,9 +31,10 @@
     const btns = hasPrice(p)
       ? `<button class="btn btn-primary add-cart" data-slug="${esc(p.slug)}">${CART} Add to cart</button><a href="${url}" class="btn btn-ghost">View</a>`
       : `<a href="contact.html?product=${encodeURIComponent(p.slug)}" class="btn btn-ghost">Inquire price ${ARROW}</a>`;
-    return `<article class="prod reveal in" data-cat="${esc(p.category)}" data-name="${esc(String(p.name).toLowerCase())}">
- ${sale ? '<span class="sale-flag">Sale</span>' : ''}
- <div class="top"><a href="${url}" class="glyph ${g}" aria-hidden="true" tabindex="-1">${esc(ch)}</a><span class="cat">${esc(p.label || CAT_LABEL[p.category] || '')}</span></div>
+    const img = p.image_url ? `<a href="${url}" class="prod-img" tabindex="-1"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy"></a>` : '';
+    return `<article class="prod reveal in${img ? ' has-img' : ''}" data-cat="${esc(p.category)}" data-name="${esc(String(p.name).toLowerCase())}">
+ ${sale ? '<span class="sale-flag">Sale</span>' : ''}${img}
+ <div class="top">${img ? '' : `<a href="${url}" class="glyph ${g}" aria-hidden="true" tabindex="-1">${esc(ch)}</a>`}<span class="cat">${esc(p.label || CAT_LABEL[p.category] || '')}</span></div>
  <h3><a href="${url}">${esc(p.name)}</a></h3><p>${esc(p.description)}</p><ul>${feats}</ul>
  <div class="price-row${hasPrice(p) ? ' has' : ''}">${priceHTML(p)}</div>
  <div class="prod-btns">${btns}</div>
@@ -51,8 +52,44 @@
     ...opts, headers: { apikey: C.key, Authorization: `Bearer ${C.key}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
   }).then(async r => { const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch { j = t; } if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Error ' + r.status)); return j; });
 
+  // ---- policies (plain text: blank line = new paragraph, "- " = bullet) ----
+  function policyHTML(text) {
+    const out = []; let list = [];
+    const flush = () => { if (list.length) { out.push('<ul>' + list.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'); list = []; } };
+    String(text || '').split('\n').forEach(line => {
+      line = line.trim();
+      if (!line) { flush(); return; }
+      if (line.startsWith('- ')) list.push(line.slice(2)); else { flush(); out.push(`<p>${esc(line)}</p>`); }
+    });
+    flush(); return out.join('');
+  }
+  DLP.policyHTML = policyHTML;
+
+  // ---- analytics (Meta Pixel + Google Analytics 4), loaded only when IDs are set in the admin panel ----
+  DLP.track = () => {};
+  function initAnalytics(s) {
+    const pixel = /^\d{6,20}$/.test(String(s.meta_pixel_id || '').trim()) ? String(s.meta_pixel_id).trim() : '';
+    const ga = /^G-[A-Z0-9]{4,15}$/i.test(String(s.ga4_id || '').trim()) ? String(s.ga4_id).trim().toUpperCase() : '';
+    if (pixel && !window.fbq) {
+      !function (f, b, e, v, n, t, s2) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s2 = b.getElementsByTagName(e)[0]; s2.parentNode.insertBefore(t, s2) }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+      window.fbq('init', pixel); window.fbq('track', 'PageView');
+    }
+    if (ga && !window.gtag) {
+      const t = document.createElement('script'); t.async = true; t.src = 'https://www.googletagmanager.com/gtag/js?id=' + ga; document.head.appendChild(t);
+      window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date()); window.gtag('config', ga);
+    }
+    const GA = { AddToCart: 'add_to_cart', InitiateCheckout: 'begin_checkout', Purchase: 'purchase', ViewContent: 'view_item' };
+    DLP.track = (ev, data = {}) => {
+      try { if (window.fbq) window.fbq('track', ev, data); } catch { }
+      try { if (window.gtag) window.gtag('event', GA[ev] || ev, { currency: data.currency, value: data.value, transaction_id: data.order_no, items: (data.content_ids || []).map(id => ({ item_id: id })) }); } catch { }
+    };
+  }
+
   function applySettings(s) {
     if (!s) return;
+    initAnalytics(s);
+    document.querySelectorAll('[data-policy]').forEach(el => { const t = s[el.dataset.policy]; if (t && t.trim()) el.innerHTML = policyHTML(t); });
     const tel = '+63' + String(s.phone || '').replace(/\D/g, '').replace(/^0/, '').replace(/^63/, '');
     const set = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
     if (s.phone) { set('[data-s="phone"]', e => e.textContent = s.phone); set('[data-l="tel"]', e => e.href = 'tel:' + tel); }

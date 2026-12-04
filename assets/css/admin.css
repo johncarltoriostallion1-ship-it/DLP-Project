@@ -219,3 +219,14 @@ label small{font-weight:500;color:#8A94A3}
 .qr-acts{display:flex;gap:8px;margin-top:10px}
 .qr-acts .btn{padding:8px 14px;font-size:12px;flex-direction:row;letter-spacing:0;color:var(--navy)}
 .sale-tag{font-style:normal;color:var(--red);text-transform:none;letter-spacing:0}
+
+/* product photo field */
+.ph-field{display:flex;gap:16px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+.ph-prev{width:96px;height:72px;border-radius:10px;background:#fff;border:1px dashed #C6D4EA;display:grid;place-items:center;font-size:11px;color:var(--muted);overflow:hidden;flex:none}
+.ph-prev img{width:100%;height:100%;object-fit:cover}
+.ph-field b{display:block;color:var(--navy);font-size:14px}
+.ph-field small{font-size:12px}
+.p-thumb{padding:0;overflow:hidden;background:#EEF2F8}
+.p-thumb img{width:100%;height:100%;object-fit:cover}
+#policy-form textarea{font-size:14px;line-height:1.6}
+.form-grid .empty.full{grid-column:1/-1}
