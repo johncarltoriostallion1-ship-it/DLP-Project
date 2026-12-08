@@ -181,7 +181,7 @@
         </div>
         ${p.image_url ? `<div class="glyph p-thumb"><img src="${esc(p.image_url)}" alt=""></div>` : `<div class="glyph g-${esc(p.category)}">${esc((p.name.trim()[0] || '?').toUpperCase())}</div>`}
         <div class="info"><h4>${esc(p.name)}</h4><div class="meta">${esc(CAT[p.category] || '')}</div></div>
-        <label class="price"><span>Price ₱${p.compare_at && p.price_amount != null && Number(p.compare_at) > Number(p.price_amount) ? ` · <em class="sale-tag">Sale (was ${esc(p.compare_at)})</em>` : ''}</span><input data-f="price_amount" type="number" min="0" step="0.01" inputmode="decimal" value="${p.price_amount ?? ''}" placeholder="Message for price" title="Type a price, then press Enter"></label>
+        <label class="price"><span>Price ₱${p.compare_at && p.price_amount != null && Number(p.compare_at) > Number(p.price_amount) ? ` · <em class="sale-tag">Sale (was ${esc(p.compare_at)})</em>` : ''}</span><input data-f="price_amount" type="number" min="0" step="0.01" inputmode="decimal" value="${p.price_amount ?? ''}" placeholder="Ask for price" title="Type a price, then press Enter"></label>
         <div class="acts">
           <button class="pill ${p.featured ? 'pill-star' : 'pill-off'}" data-a="feat" title="${p.featured ? 'Click to remove from homepage' : 'Click to show on homepage'}">${IC.star}${p.featured ? 'On homepage' : 'Homepage'}</button>
           <button class="pill ${p.is_active ? 'pill-on' : 'pill-hidden'}" data-a="vis" title="${p.is_active ? 'Click to hide from website' : 'Click to show on website'}">${p.is_active ? IC.eye + 'Visible' : IC.eyeOff + 'Hidden'}</button>

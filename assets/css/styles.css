@@ -964,3 +964,81 @@ a.hd-name:hover{color:var(--blue)}
   .hs-cats a{padding:8px 13px;font-size:12px}
 }
 @media (max-width:600px){.hs-trust small{display:block;line-height:1.35}.hs-trust b{line-height:1.3}}
+
+/* =====================================================================
+   UI CLEANUP PASS
+   ===================================================================== */
+.section{padding:88px 0}
+.section-head{margin-bottom:34px;align-items:flex-end}
+.section-head h2{margin-top:12px}
+h2{font-size:clamp(28px,3.2vw,40px)}
+
+/* product cards: content flows top-down, price + buttons sit at the bottom */
+.prod{padding:22px}
+.prod p{flex:none;margin:6px 0 14px}
+.prod ul{flex:1;margin-bottom:16px;align-content:start}
+.prod h3{font-size:16.5px;line-height:1.3}
+.prod .top{margin-bottom:16px}
+.grid-products{gap:18px}
+
+/* category tiles */
+.cat-tile{flex-direction:row;align-items:center;gap:16px;padding:22px}
+.cat-tile .glyph{margin:0;flex:none;width:54px;height:54px}
+.cat-tile>b,.cat-tile>small{display:block}
+.cat-tile{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:16px;row-gap:2px}
+.cat-tile .glyph{grid-row:1/4}
+.cat-tile .go{margin-top:6px}
+
+/* 3 steps */
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.s3{position:relative;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px 26px;overflow:hidden}
+.s3-n{position:absolute;top:14px;right:22px;font-size:64px;font-weight:200;color:#E8EEF7;line-height:1}
+.s3-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#1E63D6,#2F8CF5);margin-bottom:18px;position:relative}
+.s3:nth-child(2) .s3-ic{background:linear-gradient(135deg,#E0342F,#F2762E)}
+.s3:nth-child(3) .s3-ic{background:linear-gradient(135deg,#2F8F3A,#34B45A)}
+.s3-ic svg{width:22px;height:22px}
+.s3 h3{font-size:17px;color:var(--navy);position:relative}
+.s3 p{color:var(--muted);font-size:14px;margin-top:6px;position:relative}
+@media (max-width:900px){.steps3{grid-template-columns:1fr}}
+
+/* gallery: even grid */
+.gal-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.gal-grid .g-item,.gal-grid .g-item:first-child{grid-column:auto;aspect-ratio:4/3}
+
+/* reviews: center when fewer than 3 */
+.rev-grid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+
+/* page heroes a bit tighter */
+.page-hero{padding:170px 0 56px}
+.page-hero h1{font-size:clamp(32px,4.6vw,56px)}
+
+/* footer polish */
+footer{padding:64px 0 24px}
+.foot-grid{gap:32px}
+@media (max-width:600px){.section{padding:64px 0}.cat-tile{padding:18px}}
+/* product visual placeholder (when no photo uploaded) */
+.prod-img.ph{position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:18px 20px;color:#fff;overflow:hidden}
+.prod-img.ph::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(255,255,255,.28),transparent 45%)}
+.ph-l{position:absolute;top:16px;left:18px;width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-size:24px;font-weight:800;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35)}
+.ph-n{position:relative;font-size:19px;font-weight:800;line-height:1.15;max-width:85%;letter-spacing:-.01em}
+.prod:hover .prod-img.ph .ph-l{transform:rotate(-4deg) scale(1.05);transition:transform .3s}
+.prod.has-img .top{justify-content:flex-start}
+.g-tile .big-n span{font-size:inherit;opacity:1}
+.prod-img.ph.g-win{background:linear-gradient(150deg,#3B9AF6,#1E63D6 55%,#1449B0)}
+.prod-img.ph.g-off{background:linear-gradient(150deg,#F2762E,#E0342F 55%,#B32622)}
+.prod-img.ph.g-vis{background:linear-gradient(150deg,#6C8BF0,#2B4CB8)}
+.prod-img.ph.g-prj{background:linear-gradient(150deg,#38A85A,#1F7A3C)}
+.prod-img.ph.g-sql{background:linear-gradient(150deg,#D04A3B,#9D2B2B)}
+.prod-img.ph.g-cad{background:linear-gradient(150deg,#E3405F,#B2163A)}
+.prod-img.ph.g-qb{background:linear-gradient(150deg,#2FB457,#1C8C3C)}
+.prod-img.ph.g-sec{background:linear-gradient(150deg,#34506F,#0E1A2B)}
+.prod-img{aspect-ratio:16/10}
+.prod.has-img::before{display:none}
+@media (max-width:600px){
+  .cat-grid{grid-template-columns:1fr;gap:10px}
+  .cat-tile{padding:16px}
+  .prod-img{aspect-ratio:16/8}
+  .ph-n{font-size:17px}
+  .section-head{margin-bottom:24px}
+  .section-head .btn{padding:11px 16px;font-size:11px}
+}

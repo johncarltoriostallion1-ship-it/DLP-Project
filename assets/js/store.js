@@ -176,7 +176,10 @@
       const base = location.href.replace(/[^/]*$/, '');
       fd.append('_autoresponse', `Hi ${form.name}, thank you for your order at Digital License Pro!\n\nOrder number: ${order.order_no}\nTotal: ${peso(order.total)}\nPayment method: ${METHODS[form.payment]?.label || form.payment}\n\nWe'll send your product key once your payment is confirmed. If you haven't sent your receipt yet, reply to us on Messenger.\n\nTrack your order: ${base}track.html?o=${order.order_no}`);
     }
-    fetch(`https://formsubmit.co/ajax/${NOTIFY_EMAIL}`, { method: 'POST', headers: { Accept: 'application/json' }, body: fd }).catch(() => { });
+    const to = (window.DLP && DLP.settings && DLP.settings.email) || NOTIFY_EMAIL;
+    // keepalive lets the email go out even while the page moves to thank-you
+    const send = fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, { method: 'POST', headers: { Accept: 'application/json' }, body: fd, keepalive: true }).catch(() => { });
+    return Promise.race([send, new Promise(r => setTimeout(r, 2500))]);
   }
 
   // ---------------- cart + checkout page ----------------
@@ -242,7 +245,7 @@
           p_name: data.name, p_phone: data.phone, p_email: data.email, p_facebook: data.facebook,
           p_payment: data.payment, p_items: valid().map(l => ({ slug: l.p.slug, qty: l.qty })), p_notes: data.notes, p_proof_path: proofPath
         }) });
-        notify(order, data, !!proofPath);
+        await notify(order, data, !!proofPath);
         try { sessionStorage.setItem('dlp_last_order', JSON.stringify({ ...order, payment: data.payment, phone: data.phone, proof: !!proofPath })); } catch { }
         cart.clear();
         location.href = 'thank-you.html?o=' + encodeURIComponent(order.order_no);

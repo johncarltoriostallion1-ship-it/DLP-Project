@@ -72,7 +72,7 @@
 
     <!-- PRODUCTS -->
     <section class="panel" id="tab-products" hidden>
-      <header class="ph"><div><h2>Products &amp; Prices</h2><p class="muted">Type the price (numbers only) and press Enter. Products without a price show “Message for price” and can’t be added to cart. Up to 6 can be “On homepage”.</p></div>
+      <header class="ph"><div><h2>Products &amp; Prices</h2><p class="muted">Type a price and press Enter to save. No price = “Ask for price”. Up to 6 can be on the homepage.</p></div>
         <button class="btn primary" id="add-product">+ Add product</button></header>
       <div class="p-list" id="p-list"></div>
     </section>
@@ -96,43 +96,63 @@
       <header class="ph"><div><h2>Policies</h2><p class="muted">Shown on the Policies page (linked in the footer and at checkout). These started as drafts — read them and change anything that doesn’t match how you actually handle warranty and refunds. Tip: a blank line starts a new paragraph; start a line with “- ” for a bullet point.</p></div></header>
       <form class="card form-grid" id="policy-form">
         <label class="full">Warranty &amp; replacement<textarea name="policy_warranty" rows="7"></textarea></label><label class="full">Refunds<textarea name="policy_refund" rows="7"></textarea></label><label class="full">Delivery<textarea name="policy_delivery" rows="7"></textarea></label><label class="full">Privacy policy<textarea name="policy_privacy" rows="7"></textarea></label><label class="full">Terms of sale<textarea name="policy_terms" rows="7"></textarea></label>
-        <div class="row-end"><a class="btn ghost" href="policies.html" target="_blank" rel="noopener">View page ↗</a>&nbsp;<button class="btn primary" type="submit">Save policies</button></div>
+        <div class="save-bar full"><a class="btn ghost" href="policies.html" target="_blank" rel="noopener">View page ↗</a><button class="btn primary" type="submit">Save policies</button></div>
       </form>
     </section>
 
     <!-- CONTACT -->
     <section class="panel" id="tab-contact" hidden>
-      <header class="ph"><div><h2>Settings &amp; Payment</h2><p class="muted">Updates the phone, email and links everywhere on the website.</p></div></header>
-      <form class="card form-grid" id="contact-form">
-        <label>Phone number<input name="phone" placeholder="0923 111 9494"></label>
-        <label>Email<input name="email" type="email" placeholder="name@gmail.com"></label>
-        <label>Facebook page link<input name="facebook_url" placeholder="https://www.facebook.com/..."></label>
-        <label>Messenger link<input name="messenger_url" placeholder="https://m.me/..."></label>
-        <label>WhatsApp number<input name="whatsapp_number" placeholder="639231119494"><small>Country code first, numbers only (e.g. 639231119494)</small></label>
-        <label>Address<input name="address" placeholder="Mandaue City, Cebu 6014"></label>
-        <label>Business hours<input name="hours" placeholder="Always open"></label>
-        <label>TikTok link<input name="tiktok_url" placeholder="https://www.tiktok.com/@..."><small>Leave empty to hide the TikTok icon</small></label>
-        <div class="sub full"><b>Ads tracking (optional)</b><span class="muted">Paste your IDs to measure visits, add-to-carts and purchases from your ads.</span></div>
-        <label>Meta (Facebook) Pixel ID<input name="meta_pixel_id" placeholder="e.g. 123456789012345" inputmode="numeric"><small>Numbers only — from Meta Events Manager</small></label>
-        <label>Google Analytics 4 ID<input name="ga4_id" placeholder="e.g. G-ABC123XYZ"><small>Starts with G- — from Google Analytics</small></label>
-        <div class="sub full"><b>Payment details</b><span class="muted">Shown to customers at checkout. Only filled-in methods appear. Leave all empty to “message customers the details”.</span></div>
-        <label>GCash account name<input name="gcash_name" placeholder="e.g. J*** R*** J."></label>
-        <label>GCash number<input name="gcash_number" placeholder="09XX XXX XXXX"></label>
-        <div class="qr-field full"><div class="qr-prev" id="qr-prev">No QR</div><div><b>GCash QR code (optional)</b><small class="muted">Customers can scan it at checkout.</small>
-          <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" id="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost" id="qr-remove">Remove</button></div></div>
-          <input type="hidden" name="gcash_qr_url"></div>
-        <label>Maya account name<input name="maya_name"></label>
-        <label>Maya number<input name="maya_number" placeholder="09XX XXX XXXX"></label>
-        <label>Bank name<input name="bank_name" placeholder="e.g. BDO, BPI"></label>
-        <label>Bank account name<input name="bank_account_name"></label>
-        <label class="full">Bank account number<input name="bank_account_number"></label>
-        <label class="full">Note shown after payment details<textarea name="payment_note" rows="2"></textarea></label>
-        <div class="sub full"><b>Homepage update card</b><span class="muted">The red card next to the photos on the homepage — use it for latest orders, promos or announcements.</span></div>
-        <label>Headline<input name="announce_title" placeholder="Sold 2pcs" maxlength="40"></label>
-        <label>Button text<input name="announce_button" placeholder="See on Facebook" maxlength="30"></label>
-        <label class="full">Short text<input name="announce_text" placeholder="Windows 11 Pro — latest order on our Facebook page" maxlength="120"></label>
-        <label class="full">Button link<input name="announce_link" placeholder="https://www.facebook.com/..."></label>
-        <div class="row-end"><button class="btn primary" type="submit">Save changes</button></div>
+      <header class="ph"><div><h2>Settings &amp; Payment</h2><p class="muted">Payment details, contact info, links and tracking for your website.</p></div></header>
+      <form class="settings" id="contact-form">
+        <fieldset class="card set-card"><legend><b>Payment details</b><span>Shown at checkout. Only filled-in methods appear — leave all empty to message customers the details instead.</span></legend>
+          <div class="form-grid">
+            <div class="pay-head full"><span class="pm gcash">GCash</span></div>
+            <label>Account name<input name="gcash_name" placeholder="e.g. J*** R*** J."></label>
+            <label>GCash number<input name="gcash_number" placeholder="09XX XXX XXXX"></label>
+            <div class="qr-field full"><div class="qr-prev" id="qr-prev">No QR</div><div><b>GCash QR code (optional)</b><small class="muted">Customers can scan it at checkout.</small>
+              <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" id="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost" id="qr-remove">Remove</button></div></div>
+              <input type="hidden" name="gcash_qr_url"></div>
+            <div class="pay-head full"><span class="pm maya">Maya</span></div>
+            <label>Account name<input name="maya_name"></label>
+            <label>Maya number<input name="maya_number" placeholder="09XX XXX XXXX"></label>
+            <div class="pay-head full"><span class="pm bank">Bank transfer</span></div>
+            <label>Bank<input name="bank_name" placeholder="e.g. BDO, BPI"></label>
+            <label>Account name<input name="bank_account_name"></label>
+            <label class="full">Account number<input name="bank_account_number"></label>
+            <label class="full">Note shown after payment details<textarea name="payment_note" rows="2"></textarea></label>
+          </div>
+        </fieldset>
+        <fieldset class="card set-card"><legend><b>Contact details</b><span>Updates the phone, email and address everywhere on the website.</span></legend>
+          <div class="form-grid">
+            <label>Phone number<input name="phone" placeholder="0923 111 9494"></label>
+            <label>Email<input name="email" type="email" placeholder="name@gmail.com"></label>
+            <label>Address<input name="address" placeholder="Mandaue City, Cebu 6014"></label>
+            <label>Business hours<input name="hours" placeholder="Always open"></label>
+          </div>
+        </fieldset>
+        <fieldset class="card set-card"><legend><b>Social links</b><span>Used by the chat buttons and footer icons.</span></legend>
+          <div class="form-grid">
+            <label>Facebook page link<input name="facebook_url" placeholder="https://www.facebook.com/..."></label>
+            <label>Messenger link<input name="messenger_url" placeholder="https://m.me/..."></label>
+            <label>WhatsApp number<input name="whatsapp_number" placeholder="639231119494"><small>Country code first, numbers only</small></label>
+            <label>TikTok link<input name="tiktok_url" placeholder="https://www.tiktok.com/@..."><small>Leave empty to hide the TikTok icon</small></label>
+          </div>
+        </fieldset>
+        <fieldset class="card set-card"><legend><b>Homepage update card</b><span>The red card beside the photos on the homepage — for latest orders, promos or announcements.</span></legend>
+          <div class="form-grid">
+            <label>Headline<input name="announce_title" placeholder="Sold 2pcs" maxlength="40"></label>
+            <label>Button text<input name="announce_button" placeholder="See on Facebook" maxlength="30"></label>
+            <label class="full">Short text<input name="announce_text" placeholder="Windows 11 Pro — latest order on our Facebook page" maxlength="120"></label>
+            <label class="full">Button link<input name="announce_link" placeholder="https://www.facebook.com/..."></label>
+          </div>
+        </fieldset>
+        <fieldset class="card set-card"><legend><b>Ads tracking</b><span>Optional — paste your IDs to measure visits, add-to-carts and purchases from your ads.</span></legend>
+          <div class="form-grid">
+            <label>Meta (Facebook) Pixel ID<input name="meta_pixel_id" placeholder="e.g. 123456789012345" inputmode="numeric"><small>Numbers only — from Meta Events Manager</small></label>
+            <label>Google Analytics 4 ID<input name="ga4_id" placeholder="e.g. G-ABC123XYZ"><small>Starts with G- — from Google Analytics</small></label>
+          </div>
+        </fieldset>
+        <div class="save-bar"><span class="muted">Changes go live on the website as soon as you save.</span><button class="btn primary" type="submit">Save changes</button></div>
       </form>
     </section>
   </main>

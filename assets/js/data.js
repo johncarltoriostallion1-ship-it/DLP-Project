@@ -33,10 +33,11 @@
     const btns = hasPrice(p)
       ? `<button class="btn btn-primary add-cart" data-slug="${esc(p.slug)}">${CART} Add to cart</button><a href="${url}" class="btn btn-ghost">View</a>`
       : `<a href="${esc(msgr())}" target="_blank" rel="noopener" class="btn btn-ghost" data-l="messenger">${MSG_IC} Ask for price</a>`;
-    const img = p.image_url ? `<a href="${url}" class="prod-img" tabindex="-1"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy"></a>` : '';
-    return `<article class="prod reveal in${img ? ' has-img' : ''}" data-cat="${esc(p.category)}" data-name="${esc(String(p.name).toLowerCase())}">
+    const img = p.image_url ? `<a href="${url}" class="prod-img" tabindex="-1"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy"></a>`
+      : `<a href="${url}" class="prod-img ph ${g}" tabindex="-1" aria-hidden="true"><span class="ph-l">${esc(ch)}</span><span class="ph-n">${esc(p.name)}</span></a>`;
+    return `<article class="prod reveal in has-img" data-cat="${esc(p.category)}" data-name="${esc(String(p.name).toLowerCase())}">
  ${sale ? '<span class="sale-flag">Sale</span>' : ''}${img}
- <div class="top">${img ? '' : `<a href="${url}" class="glyph ${g}" aria-hidden="true" tabindex="-1">${esc(ch)}</a>`}<span class="cat">${esc(p.label || CAT_LABEL[p.category] || '')}</span></div>
+ <div class="top"><span class="cat">${esc(p.label || CAT_LABEL[p.category] || '')}</span></div>
  <h3><a href="${url}">${esc(p.name)}</a></h3><p>${esc(p.description)}</p><ul>${feats}</ul>
  <div class="price-row${hasPrice(p) ? ' has' : ''}">${priceHTML(p)}</div>
  <div class="prod-btns">${btns}</div>
