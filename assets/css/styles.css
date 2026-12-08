@@ -1042,3 +1042,10 @@ footer{padding:64px 0 24px}
   .section-head{margin-bottom:24px}
   .section-head .btn{padding:11px 16px;font-size:11px}
 }
+/* ===== Payment accounts with QR ===== */
+.pb-hint{font-size:13px;color:var(--muted,#5b6577);margin:6px 0 4px}
+.pb-accts{display:grid;gap:12px;margin-top:8px}
+.pb-accts.two{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.pb-acct{border:1px solid var(--line,#e5e9f0);border-radius:14px;padding:12px;background:#fff;min-width:0}
+.pb-t{display:block;font-size:14px;margin-bottom:6px}
+.pb-acct .pb-qr{display:block;width:100%;max-width:220px;margin:10px auto 2px}

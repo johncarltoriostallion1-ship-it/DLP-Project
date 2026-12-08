@@ -111,21 +111,32 @@
   }
 
   // ---------------- payment helpers ----------------
+  const acct = (title, fields, qr) => ({ title, fields: fields.filter(([, v]) => v), qr: qr || '' });
+  const has = a => a.fields.some(([k]) => /number/i.test(k)) || a.qr;
   const METHODS = {
-    gcash: { label: 'GCash', fields: s => [['Account name', s.gcash_name], ['GCash number', s.gcash_number]], ok: s => s && s.gcash_number, qr: s => s.gcash_qr_url },
-    maya: { label: 'Maya', fields: s => [['Account name', s.maya_name], ['Maya number', s.maya_number]], ok: s => s && s.maya_number },
-    bank: { label: 'Bank transfer', fields: s => [['Bank', s.bank_name], ['Account name', s.bank_account_name], ['Account number', s.bank_account_number]], ok: s => s && s.bank_account_number },
-    other: { label: 'Send me payment details', fields: () => [], ok: () => true }
+    gcash: { label: 'GCash', accts: s => [acct('', [['Account name', s.gcash_name], ['GCash number', s.gcash_number]], s.gcash_qr_url)] },
+    maya: { label: 'Maya', accts: s => [acct('', [['Account name', s.maya_name], ['Maya number', s.maya_number]], s.maya_qr_url)] },
+    bank: { label: 'Bank transfer / InstaPay', accts: s => [
+      acct(s.bank_name || 'Bank', [['Account name', s.bank_account_name], ['Account number', s.bank_account_number]], s.bank_qr_url),
+      acct(s.bank2_name || 'Bank', [['Account name', s.bank2_account_name], ['Account number', s.bank2_account_number]], s.bank2_qr_url)] },
+    other: { label: 'Send me payment details', accts: () => [] }
   };
-  const availableMethods = (s) => { const m = ['gcash', 'maya', 'bank'].filter(k => METHODS[k].ok(s)); return m.length ? m : ['other']; };
+  const live = (k, s) => METHODS[k].accts(s || {}).filter(has);
+  const availableMethods = (s) => { const m = ['gcash', 'maya', 'bank'].filter(k => s && live(k, s).length); return m.length ? m : ['other']; };
   function payBox(method, s, total) {
     const m = METHODS[method]; if (!m) return '';
-    const rows = m.fields(s || {}).filter(([, v]) => v).map(([k, v]) => `<div class="pb-row"><span>${esc(k)}</span><b>${esc(v)}</b>${/number/i.test(k) ? `<button type="button" class="copy" data-copy="${esc(v)}">Copy</button>` : ''}</div>`).join('');
-    const qr = m.qr && m.qr(s || {}) ? `<img class="pb-qr" src="${esc(m.qr(s))}" alt="${esc(m.label)} QR code">` : '';
+    const list = method === 'other' ? [] : live(method, s);
+    const many = list.length > 1;
+    const body = list.map(a => {
+      const rows = a.fields.map(([k, v]) => `<div class="pb-row"><span>${esc(k)}</span><b>${esc(v)}</b>${/number/i.test(k) ? `<button type="button" class="copy" data-copy="${esc(v)}">Copy</button>` : ''}</div>`).join('');
+      const qr = a.qr ? `<img class="pb-qr" src="${esc(a.qr)}" alt="${esc(a.title || m.label)} QR code" loading="lazy">` : '';
+      return `<div class="pb-acct">${a.title ? `<b class="pb-t">${esc(a.title)}</b>` : ''}${rows}${qr}</div>`;
+    }).join('');
+    const hint = list.some(a => a.qr) ? '<p class="pb-hint">Scan the QR with GCash, Maya or any bank app (InstaPay), then enter the exact amount.</p>' : '';
     const note = method === 'other'
       ? 'Place your order and we’ll message you the payment details right away.'
       : (s && s.payment_note) || 'After paying, upload your receipt or send it to us on Messenger.';
-    return `<div class="pb-head"><b>${esc(m.label)}</b>${total != null ? `<span>Amount to pay: <strong>${peso(total)}</strong></span>` : ''}</div>${rows}${qr}<p class="pb-note">${esc(note)}</p>`;
+    return `<div class="pb-head"><b>${esc(m.label)}</b>${total != null ? `<span>Amount to pay: <strong>${peso(total)}</strong></span>` : ''}</div>${hint}<div class="pb-accts${many ? ' two' : ''}">${body}</div><p class="pb-note">${esc(note)}</p>`;
   }
   document.addEventListener('click', e => {
     const c = e.target.closest('.copy'); if (!c) return;

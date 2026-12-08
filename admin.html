@@ -109,16 +109,29 @@
             <div class="pay-head full"><span class="pm gcash">GCash</span></div>
             <label>Account name<input name="gcash_name" placeholder="e.g. J*** R*** J."></label>
             <label>GCash number<input name="gcash_number" placeholder="09XX XXX XXXX"></label>
-            <div class="qr-field full"><div class="qr-prev" id="qr-prev">No QR</div><div><b>GCash QR code (optional)</b><small class="muted">Customers can scan it at checkout.</small>
-              <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" id="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost" id="qr-remove">Remove</button></div></div>
+            <div class="qr-field full" data-qr="gcash_qr_url"><div class="qr-prev">No QR</div><div><b>GCash QR code</b><small class="muted">Customers scan it at checkout.</small>
+              <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" class="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost qr-remove">Remove</button></div></div>
               <input type="hidden" name="gcash_qr_url"></div>
             <div class="pay-head full"><span class="pm maya">Maya</span></div>
             <label>Account name<input name="maya_name"></label>
             <label>Maya number<input name="maya_number" placeholder="09XX XXX XXXX"></label>
-            <div class="pay-head full"><span class="pm bank">Bank transfer</span></div>
-            <label>Bank<input name="bank_name" placeholder="e.g. BDO, BPI"></label>
+            <div class="qr-field full" data-qr="maya_qr_url"><div class="qr-prev">No QR</div><div><b>Maya QR code</b><small class="muted">Customers scan it at checkout.</small>
+              <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" class="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost qr-remove">Remove</button></div></div>
+              <input type="hidden" name="maya_qr_url"></div>
+            <div class="pay-head full"><span class="pm bank">Bank 1</span></div>
+            <label>Bank<input name="bank_name" placeholder="e.g. GoTyme Bank"></label>
             <label>Account name<input name="bank_account_name"></label>
-            <label class="full">Account number<input name="bank_account_number"></label>
+            <label class="full">Account number (optional if you upload a QR)<input name="bank_account_number"></label>
+            <div class="qr-field full" data-qr="bank_qr_url"><div class="qr-prev">No QR</div><div><b>Bank 1 QR code</b><small class="muted">Customers scan it at checkout.</small>
+              <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" class="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost qr-remove">Remove</button></div></div>
+              <input type="hidden" name="bank_qr_url"></div>
+            <div class="pay-head full"><span class="pm bank">Bank 2</span></div>
+            <label>Bank<input name="bank2_name" placeholder="e.g. MariBank"></label>
+            <label>Account name<input name="bank2_account_name"></label>
+            <label class="full">Account number (optional if you upload a QR)<input name="bank2_account_number"></label>
+            <div class="qr-field full" data-qr="bank2_qr_url"><div class="qr-prev">No QR</div><div><b>Bank 2 QR code</b><small class="muted">Customers scan it at checkout.</small>
+              <div class="qr-acts"><label class="btn ghost">Upload QR<input type="file" class="qr-file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn ghost qr-remove">Remove</button></div></div>
+              <input type="hidden" name="bank2_qr_url"></div>
             <label class="full">Note shown after payment details<textarea name="payment_note" rows="2"></textarea></label>
           </div>
         </fieldset>

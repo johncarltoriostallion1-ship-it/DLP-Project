@@ -279,7 +279,8 @@
 
   // ---------- CONTACT ----------
   const SET_KEYS = ['phone', 'email', 'facebook_url', 'messenger_url', 'whatsapp_number', 'address', 'hours', 'announce_title', 'announce_text', 'announce_button', 'announce_link',
-    'tiktok_url', 'meta_pixel_id', 'ga4_id', 'gcash_name', 'gcash_number', 'gcash_qr_url', 'maya_name', 'maya_number', 'bank_name', 'bank_account_name', 'bank_account_number', 'payment_note'];
+    'tiktok_url', 'meta_pixel_id', 'ga4_id', 'gcash_name', 'gcash_number', 'gcash_qr_url', 'maya_name', 'maya_number', 'bank_name', 'bank_account_name', 'bank_account_number', 'payment_note',
+    'maya_qr_url', 'bank_qr_url', 'bank2_name', 'bank2_account_name', 'bank2_account_number', 'bank2_qr_url'];
   let settingsCols = null;
   const POL_KEYS = ['policy_warranty', 'policy_refund', 'policy_delivery', 'policy_privacy', 'policy_terms'];
   $('#policy-form').addEventListener('submit', async (e) => {
@@ -290,31 +291,41 @@
     const { error } = await sb.from('settings').update(row).eq('id', 1);
     if (error) return fail(error, 'Could not save policies'); toast('Policies saved');
   });
-  function showQr(url) { $('#qr-prev').innerHTML = url ? `<img src="${esc(url)}" alt="GCash QR">` : 'No QR'; $('#qr-remove').hidden = !url; }
+  function showQr(key, url) {
+    const box = document.querySelector(`[data-qr="${key}"]`); if (!box) return;
+    box.querySelector('.qr-prev').innerHTML = url ? `<img src="${esc(url)}" alt="QR code">` : 'No QR';
+    box.querySelector('.qr-remove').hidden = !url;
+  }
+  const QR_KEYS = ['gcash_qr_url', 'maya_qr_url', 'bank_qr_url', 'bank2_qr_url'];
   async function loadContact() {
     const { data, error } = await sb.from('settings').select('*').eq('id', 1).single();
     if (error) return fail(error, 'Could not load contact details');
     const f = $('#contact-form');
     settingsCols = Object.keys(data);
     SET_KEYS.forEach(k => { if (f[k]) f[k].value = data[k] || ''; });
-    showQr(data.gcash_qr_url);
+    QR_KEYS.forEach(k => { const box = document.querySelector(`[data-qr="${k}"]`); if (box) box.hidden = !(k in data); showQr(k, data[k]); });
+    ['bank2_name', 'bank2_account_name', 'bank2_account_number'].forEach(k => { if (f[k]) f[k].closest('label').hidden = !(k in data); });
+    if (!('bank2_qr_url' in data)) toast('More payment QR options need update #5 — run supabase-update-5-payment-qr.sql in Supabase.', true);
     const pf = $('#policy-form'); POL_KEYS.forEach(k => { if (pf[k]) pf[k].value = data[k] || ''; });
     if (!('policy_terms' in data)) $('#policy-form').insertAdjacentHTML('afterbegin', '<div class="empty full">Policies need update #4 — run supabase-update-4.sql in Supabase.</div>');
     if (!('gcash_number' in data)) toast('Payment fields need the store update — run supabase-update-3-store.sql in Supabase.', true);
   }
-  $('#qr-file').addEventListener('change', async (e) => {
-    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-    try {
-      const blob = await shrink(file, 900);
-      const path = `qr-${Date.now()}.jpg`;
-      const up = await sb.storage.from('gallery').upload(path, blob, { contentType: 'image/jpeg' });
-      if (up.error) throw up.error;
-      const url = sb.storage.from('gallery').getPublicUrl(path).data.publicUrl;
-      $('#contact-form').gcash_qr_url.value = url; showQr(url);
-      toast('QR uploaded — click “Save changes” to publish it');
-    } catch (err) { fail(err, 'Could not upload QR'); }
+  document.querySelectorAll('[data-qr]').forEach(box => {
+    const key = box.dataset.qr, input = () => $('#contact-form')[key];
+    box.querySelector('.qr-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      try {
+        const blob = await shrink(file, 900);
+        const path = `qr-${key.replace('_qr_url', '')}-${Date.now()}.jpg`;
+        const up = await sb.storage.from('gallery').upload(path, blob, { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        const url = sb.storage.from('gallery').getPublicUrl(path).data.publicUrl;
+        input().value = url; showQr(key, url);
+        toast('QR uploaded — click “Save changes” to publish it');
+      } catch (err) { fail(err, 'Could not upload QR'); }
+    });
+    box.querySelector('.qr-remove').addEventListener('click', () => { input().value = ''; showQr(key, ''); toast('QR removed — click “Save changes”'); });
   });
-  $('#qr-remove').addEventListener('click', () => { $('#contact-form').gcash_qr_url.value = ''; showQr(''); toast('QR removed — click “Save changes”'); });
   $('#contact-form').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
     const row = {}; SET_KEYS.forEach(k => { if (!settingsCols || settingsCols.includes(k)) row[k] = f[k].value.trim(); });
@@ -330,7 +341,7 @@
 
   // ---------- ORDERS ----------
   const STATUS = { pending: 'Pending payment', paid: 'Paid', delivered: 'Delivered', cancelled: 'Cancelled' };
-  const PAY = { gcash: 'GCash', maya: 'Maya', bank: 'Bank transfer', other: 'Ask for details' };
+  const PAY = { gcash: 'GCash', maya: 'Maya', bank: 'Bank / InstaPay', other: 'Ask for details' };
   const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const when = (d) => new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   let orders = [], oFilter = 'all', oQuery = '';
