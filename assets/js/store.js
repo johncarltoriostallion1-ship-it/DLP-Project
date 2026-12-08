@@ -129,7 +129,7 @@
     const many = list.length > 1;
     const body = list.map(a => {
       const rows = a.fields.map(([k, v]) => `<div class="pb-row"><span>${esc(k)}</span><b>${esc(v)}</b>${/number/i.test(k) ? `<button type="button" class="copy" data-copy="${esc(v)}">Copy</button>` : ''}</div>`).join('');
-      const qr = a.qr ? `<img class="pb-qr" src="${esc(a.qr)}" alt="${esc(a.title || m.label)} QR code" loading="lazy">` : '';
+      const qr = a.qr ? `<img class="pb-qr" src="${esc(a.qr)}" alt="${esc(a.title || m.label)} QR code">` : '';
       return `<div class="pb-acct">${a.title ? `<b class="pb-t">${esc(a.title)}</b>` : ''}${rows}${qr}</div>`;
     }).join('');
     const hint = list.some(a => a.qr) ? '<p class="pb-hint">Scan the QR with GCash, Maya or any bank app (InstaPay), then enter the exact amount.</p>' : '';
