@@ -380,16 +380,18 @@
   async function openOrder(o) {
     if (!o) return;
     const msgr = o.facebook_name ? `<small>Facebook: ${esc(o.facebook_name)}</small>` : '';
+    const raw = o.customer_notes || '', am = raw.match(/^Address: (.*)(?:\n\n|$)/);
+    const addr = am ? am[1] : '', cnotes = am ? raw.slice(am[0].length).trim() : raw;
     $('#o-card').innerHTML = `
       <header><div><h3>${esc(o.order_no)}</h3><small class="muted">${esc(new Date(o.created_at).toLocaleString('en-PH'))}</small></div><button type="button" class="x" data-oclose>×</button></header>
       <div class="o-detail">
         <div>
           <h4>Customer</h4>
-          <p class="o-c"><b>${esc(o.customer_name)}</b><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.email ? `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ''}${msgr}</p>
+          <p class="o-c"><b>${esc(o.customer_name)}</b><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.email ? `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ''}${msgr}${addr ? `<small>📍 ${esc(addr)}</small>` : ''}</p>
           <h4>Items</h4>
           <div class="o-lines">${(o.items || []).map(i => `<div><span>${esc(i.qty)} × ${esc(i.name)}</span><b>${peso(i.line_total)}</b></div>`).join('')}<div class="o-tot"><span>Total</span><b>${peso(o.total)}</b></div></div>
           <h4>Payment</h4><p>${esc(PAY[o.payment_method] || o.payment_method)}</p>
-          ${o.customer_notes ? `<h4>Customer notes</h4><p class="o-notes">${esc(o.customer_notes)}</p>` : ''}
+          ${cnotes ? `<h4>Customer notes</h4><p class="o-notes">${esc(cnotes)}</p>` : ''}
         </div>
         <div>
           <h4>Receipt</h4>

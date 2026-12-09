@@ -178,7 +178,7 @@
     fd.append('Total', peso(order.total));
     fd.append('Items', (order.items || []).map(i => `${i.qty} × ${i.name} (${peso(i.price)})`).join('\n'));
     fd.append('Customer', form.name); fd.append('Mobile', form.phone);
-    fd.append('Email', form.email || '—'); fd.append('Facebook / Messenger', form.facebook || '—');
+    fd.append('Email', form.email || '—'); fd.append('Facebook / Messenger', form.facebook || '—'); fd.append('Address', form.address || '—');
     fd.append('Payment method', METHODS[form.payment]?.label || form.payment);
     fd.append('Receipt uploaded', hasProof ? 'Yes — see Orders in the admin panel' : 'Not yet');
     fd.append('Notes', form.notes || '—');
@@ -189,7 +189,7 @@
     }
     const to = (window.DLP && DLP.settings && DLP.settings.email) || NOTIFY_EMAIL;
     // keepalive lets the email go out even while the page moves to thank-you
-    const send = fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, { method: 'POST', headers: { Accept: 'application/json' }, body: fd, keepalive: true }).catch(() => { });
+    const send = fetch(`https://formsubmit.co/ajax/${to}`, { method: 'POST', headers: { Accept: 'application/json' }, body: fd, keepalive: true }).catch(() => { });
     return Promise.race([send, new Promise(r => setTimeout(r, 2500))]);
   }
 
@@ -240,10 +240,11 @@
     const msg = (t, err = true) => { const m = $('#co-msg'); m.className = 'form-msg ' + (err ? 'err' : 'ok'); m.textContent = t; m.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     $('#place-order').addEventListener('click', async () => {
       const f = $('#checkout');
-      const data = { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), facebook: f.facebook.value.trim(), notes: f.notes.value.trim(), payment: method };
+      const data = { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), facebook: f.facebook.value.trim(), address: f.address ? f.address.value.trim() : '', notes: f.notes.value.trim(), payment: method };
       if (!valid().length) return msg('Your cart has no items ready for checkout.');
       if (!data.name) { f.name.focus(); return msg('Please enter your full name.'); }
       if (data.phone.replace(/\D/g, '').length < 10) { f.phone.focus(); return msg('Please enter a valid mobile number.'); }
+      if (f.address && data.address.length < 8) { f.address.focus(); return msg('Please enter your complete address.'); }
       if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { f.email.focus(); return msg('Please check your email address.'); }
       if (!$('#agree').checked) { $('#agree').focus(); return msg('Please tick the box to agree to the Terms of sale and Warranty & refund policy.'); }
       if (!DLP.online) return msg('Online ordering is not available right now. Please message us on Messenger.');
@@ -254,7 +255,7 @@
         if (proof.files[0]) proofPath = await uploadProof(proof.files[0]);
         const order = await DLP.api('rpc/place_order', { method: 'POST', body: JSON.stringify({
           p_name: data.name, p_phone: data.phone, p_email: data.email, p_facebook: data.facebook,
-          p_payment: data.payment, p_items: valid().map(l => ({ slug: l.p.slug, qty: l.qty })), p_notes: data.notes, p_proof_path: proofPath
+          p_payment: data.payment, p_items: valid().map(l => ({ slug: l.p.slug, qty: l.qty })), p_notes: [data.address && `Address: ${data.address}`, data.notes].filter(Boolean).join('\n\n'), p_proof_path: proofPath
         }) });
         await notify(order, data, !!proofPath);
         try { sessionStorage.setItem('dlp_last_order', JSON.stringify({ ...order, payment: data.payment, phone: data.phone, proof: !!proofPath })); } catch { }

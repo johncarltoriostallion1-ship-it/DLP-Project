@@ -4,4 +4,4 @@ Disallow: /admin.html
 Disallow: /cart.html
 Disallow: /thank-you.html
 Disallow: /track.html
-Sitemap: https://digitallicensepro.vercel.app/sitemap.xml
+Sitemap: https://www.digitallicensepro.shop/sitemap.xml
